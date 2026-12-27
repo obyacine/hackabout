@@ -69,6 +69,10 @@ export function byStartDay<T extends Pick<ApiEvent, "starts_at" | "country">>(
   return days;
 }
 
+/** How many events the grid of this month shows: the API also returns the ones already running. */
+export const countStarts = (events: Pick<ApiEvent, "starts_at" | "country">[], month: string): number =>
+  [...byStartDay(events, month).values()].reduce((sum, day) => sum + day.length, 0);
+
 /** The day whose events are listed: the one asked for, else the next one with events. */
 export function pickDay(
   value: string | undefined,

@@ -10,7 +10,7 @@ import { SearchField } from "@/components/SearchField";
 import { Band, Button, Column } from "@/components/ui";
 import { readView, ViewSwitch } from "@/components/ViewSwitch";
 import { getCountries, getTags } from "@/lib/api";
-import { readMonth } from "@/lib/calendar";
+import { countStarts, readMonth } from "@/lib/calendar";
 import { readCity } from "@/lib/cities";
 import { DISTANCES, filterGroups, isDay, readDistance, readFilters, type SearchParams } from "@/lib/filters";
 import { plural } from "@/lib/format";
@@ -56,9 +56,15 @@ export default async function ExplorePage({
   const stay: Record<string, string> = view === "list" ? {} : { view };
   if (view === "calendar" && params.month) stay.month = month;
   const shown = { ...values, ...stay };
+  const inPlace = place ? ` in ${place}` : "";
   const when = view === "calendar" ? ` in ${monthName(month)}` : ", the next ones first";
+  const starts = view === "calendar" ? countStarts(page.items, month) : 0;
+  const count =
+    view === "calendar"
+      ? `${page.total > page.items.length ? "At least " : ""}${plural(starts, "event")} ${starts === 1 ? "starts" : "start"}`
+      : plural(page.total, "event");
   const intro = !near
-    ? `${plural(page.total, "event")}${place ? ` in ${place}` : ""}${when}`
+    ? `${count}${inPlace}${when}`
     : city
       ? `In and around ${city.name}${when}`
       : "Choose a city to see what happens around it";

@@ -134,8 +134,7 @@ export function Calendar({
         )}
         {page.total > page.items.length && (
           <p className="mt-3 text-sm text-soft">
-            Only the first {page.items.length.toLocaleString("en-GB")} of {plural(page.total, "event")} of this month
-            are shown. Add a filter to see the others.
+            This month has too many events to show them all. Add a filter to see the others.
           </p>
         )}
       </section>

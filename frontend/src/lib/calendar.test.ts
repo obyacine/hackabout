@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byStartDay, monthRange, pickDay, readMonth, shiftMonth, weeksOf } from "./calendar";
+import { byStartDay, countStarts, monthRange, pickDay, readMonth, shiftMonth, weeksOf } from "./calendar";
 
 const now = new Date("2026-12-27T12:00:00Z");
 const algeria = { code: "DZ", name: "Algeria", region: "africa", subregion: "North Africa" };
@@ -50,6 +50,15 @@ it("puts an event on the day it starts where it happens, in the month only", () 
   const days = byStartDay(events, "2027-01");
   expect([...days.keys()]).toEqual(["2027-01-09"]);
   expect(days.get("2027-01-09")!.map((e) => e.id)).toEqual(["late", "day"]);
+});
+
+it("counts the events that start in the month, not the ones around it or already running", () => {
+  const events = ["2026-12-20", "2026-12-31", "2027-01-01", "2027-01-31", "2027-02-01"].map((day) => ({
+    starts_at: `${day}T00:00:00Z`,
+    country: algeria,
+  }));
+  expect(countStarts(events, "2027-01")).toBe(2);
+  expect(countStarts([], "2027-01")).toBe(0);
 });
 
 describe("pickDay", () => {
