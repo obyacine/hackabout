@@ -15,6 +15,16 @@ const COLORS: Record<string, string> = {
   bootcamp: VIOLET,
 };
 
+const DOTS: Record<string, string> = {
+  [GREEN]: "bg-[#16805a]",
+  [BLUE]: "bg-blue",
+  [YELLOW]: "bg-[#a86d00]",
+  [VIOLET]: "bg-[#7c4dd6]",
+};
+
+/** The color of a type, as a dot. */
+export const typeDot = (type: string) => DOTS[COLORS[type] ?? ""] ?? "bg-field";
+
 export function TypeTag({ type, className = "" }: { type: string; className?: string }) {
   return (
     <span

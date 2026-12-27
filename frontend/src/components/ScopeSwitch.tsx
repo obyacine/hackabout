@@ -15,7 +15,16 @@ const position = () =>
   );
 
 /** Events around the visitor, or in the whole world. */
-export function ScopeSwitch({ near = false, className = "" }: { near?: boolean; className?: string }) {
+export function ScopeSwitch({
+  near = false,
+  keep = {},
+  className = "",
+}: {
+  near?: boolean;
+  /** What stays in the address when the scope changes: the view. */
+  keep?: Record<string, string>;
+  className?: string;
+}) {
   const router = useRouter();
   const [searching, setSearching] = useState(false);
 
@@ -31,10 +40,10 @@ export function ScopeSwitch({ near = false, className = "" }: { near?: boolean; 
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const { key } = (await response.json()) as { key: string };
-      router.push(`/explore?near=${encodeURIComponent(key)}`);
+      router.push(`/explore?${new URLSearchParams({ near: key, ...keep })}`);
     } catch {
       // Refused or unknown: the page asks for a city instead.
-      router.push("/explore?near=?");
+      router.push(`/explore?${new URLSearchParams({ near: "?", ...keep })}`);
     } finally {
       setSearching(false);
     }
@@ -59,7 +68,7 @@ export function ScopeSwitch({ near = false, className = "" }: { near?: boolean; 
       <button
         type="button"
         aria-pressed={!near && !searching}
-        onClick={() => near && router.push("/explore")}
+        onClick={() => near && router.push(`/explore?${new URLSearchParams(keep)}`)}
         className={`${HALF} ${near || searching ? OFF : ON}`}
       >
         <Globe size={17} strokeWidth={1.75} aria-hidden />

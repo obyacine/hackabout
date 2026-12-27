@@ -106,7 +106,7 @@ export function readFilters(params: SearchParams): Record<string, string> {
 }
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
-const isDay = (value: string | undefined) =>
+export const isDay = (value: string | undefined): value is string =>
   value !== undefined && /^\d{4}-\d\d-\d\d$/.test(value) && !Number.isNaN(Date.parse(value));
 
 /** Address of the page to API parameters. Anything unknown is ignored, never an error. */

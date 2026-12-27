@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Calendar, monthName } from "@/components/Calendar";
 import { FilterBar } from "@/components/FilterBar";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
@@ -7,11 +8,13 @@ import { Results } from "@/components/Results";
 import { ScopeSwitch } from "@/components/ScopeSwitch";
 import { SearchField } from "@/components/SearchField";
 import { Band, Button, Column } from "@/components/ui";
+import { readView, ViewSwitch } from "@/components/ViewSwitch";
 import { getCountries, getTags } from "@/lib/api";
+import { readMonth } from "@/lib/calendar";
 import { readCity } from "@/lib/cities";
-import { DISTANCES, filterGroups, readDistance, readFilters, type SearchParams } from "@/lib/filters";
+import { DISTANCES, filterGroups, isDay, readDistance, readFilters, type SearchParams } from "@/lib/filters";
 import { plural } from "@/lib/format";
-import { listEvents } from "@/lib/listing";
+import { listEvents, listMonth } from "@/lib/listing";
 import { PAGE_SIZES, REGIONS } from "@/lib/regions";
 
 export const metadata: Metadata = {
@@ -30,8 +33,11 @@ export default async function ExplorePage({
 }) {
   const params = await searchParams;
   const values = readFilters(params);
+  const view = readView(params.view);
+  const month = readMonth(typeof params.month === "string" ? params.month : undefined, values.from, values.to);
+  const day = typeof params.day === "string" ? params.day : undefined;
   const [page, tags, countries] = await Promise.all([
-    listEvents(values, 1, SIZE),
+    view === "calendar" ? listMonth(values, month) : listEvents(values, 1, SIZE),
     getTags(),
     getCountries(),
   ]);
@@ -42,18 +48,39 @@ export default async function ExplorePage({
   const country = countries.find((c) => c.code === values.country?.toUpperCase());
   const region = REGIONS.find((r) => r.id === values.region);
   const place = country?.name ?? region?.name;
-  const onMap = params.view === "map";
-  const switched = new URLSearchParams(values);
-  if (!onMap) switched.set("view", "map");
   const wider = DISTANCES.find((d) => d > km);
   const widerQuery = new URLSearchParams({ ...values, within: String(wider) });
   const map = "h-[70svh] lg:sticky lg:top-28 lg:h-[min(860px,calc(100svh-136px))]";
 
+  // What a change of filter or of scope keeps: the view, and the month being read.
+  const stay: Record<string, string> = view === "list" ? {} : { view };
+  if (view === "calendar" && params.month) stay.month = month;
+  const shown = { ...values, ...stay };
+  const when = view === "calendar" ? ` in ${monthName(month)}` : ", the next ones first";
   const intro = !near
-    ? `${plural(page.total, "event")}${place ? ` in ${place}` : ""}, the next ones first`
+    ? `${plural(page.total, "event")}${place ? ` in ${place}` : ""}${when}`
     : city
-      ? `In and around ${city.name}, the next ones first`
+      ? `In and around ${city.name}${when}`
       : "Choose a city to see what happens around it";
+  const nowhere = near && !city;
+  const where = (
+    <div className="min-h-60 rounded-card bg-pale p-6 md:p-8">
+      <p className="font-display text-sub">Where are you?</p>
+      <p className="mt-2 text-base text-soft">We could not find your position. Choose a city in the filters.</p>
+    </div>
+  );
+  const list = nowhere ? (
+    where
+  ) : (
+    <Results page={page} values={values} size={SIZE} columns={2}>
+      {near && city && wider && (
+        <Button href={`/explore?${widerQuery}`} look="secondary" className="max-md:w-full">
+          Search a wider area
+        </Button>
+      )}
+    </Results>
+  );
+  const onMap = view === "map";
 
   return (
     <>
@@ -70,55 +97,55 @@ export default async function ExplorePage({
               </p>
             </div>
             <div className="on-white flex flex-col gap-4 md:flex-row md:items-center lg:gap-6">
-              <ScopeSwitch near={near} />
+              <ScopeSwitch near={near} keep={stay} />
               <SearchField
-                values={values}
+                values={shown}
                 placeholder="Search events"
                 className="md:flex-1 lg:w-[380px] lg:flex-none xl:w-[480px]"
               />
             </div>
           </div>
-          <FilterBar
-            groups={near ? filterGroups(tags, countries).slice(2) : filterGroups(tags, countries)}
-            values={near ? { ...values, within: String(km) } : values}
-            city={near ? (city ? `${city.name}, ${cityCountry?.name ?? city.country}` : "") : undefined}
-          >
-            <Button href={`/explore?${switched}`} look="secondary" className="max-md:flex-1 lg:hidden">
-              {onMap ? "List" : "Map"}
-            </Button>
-          </FilterBar>
-        </Band>
-        <Column className="grid gap-6 pt-5 pb-14 md:pt-10 md:pb-24 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_500px]">
-          <div className={onMap ? "max-lg:hidden" : ""}>
-            {near && !city ? (
-              <div className="min-h-60 rounded-card bg-pale p-6 md:p-8">
-                <p className="font-display text-sub">Where are you?</p>
-                <p className="mt-2 text-base text-soft">
-                  We could not find your position. Choose a city in the filters.
-                </p>
-              </div>
-            ) : (
-            <Results page={page} values={values} size={SIZE} columns={2}>
-              {near && city && wider && (
-                <Button href={`/explore?${widerQuery}`} look="secondary" className="max-md:w-full">
-                  Search a wider area
-                </Button>
-              )}
-            </Results>
-            )}
-          </div>
-          <div className={onMap ? "" : "max-lg:hidden"}>
-            {city ? (
-              <CityMap city={city} km={km} className={map} />
-            ) : (
-              <AreaMap
-                countries={countries}
-                place={country?.code ?? region?.id ?? "world"}
-                values={near ? {} : values}
-                className={map}
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+            <div className="min-w-0 flex-1 max-md:basis-full">
+              <FilterBar
+                groups={near ? filterGroups(tags, countries).slice(2) : filterGroups(tags, countries)}
+                values={near ? { ...shown, within: String(km) } : shown}
+                city={near ? (city ? `${city.name}, ${cityCountry?.name ?? city.country}` : "") : undefined}
               />
-            )}
+            </div>
+            <ViewSwitch current={view} values={values} />
           </div>
+        </Band>
+        <Column className="pt-5 pb-14 md:pt-10 md:pb-24">
+          {view === "calendar" ? (
+            nowhere ? (
+              where
+            ) : (
+              <Calendar
+                page={page}
+                month={month}
+                day={day}
+                values={shown}
+                from={isDay(values.from) ? values.from : undefined}
+                to={isDay(values.to) ? values.to : undefined}
+              />
+            )
+          ) : (
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_500px]">
+              <div className={onMap ? "max-lg:hidden" : ""}>{list}</div>
+              <div className={onMap ? "" : "max-lg:hidden"}>
+                {city ? (
+                  <CityMap city={city} km={km} className={map} />
+                ) : (
+                  <AreaMap
+                    countries={countries}
+                    place={country?.code ?? region?.id ?? "world"}
+                    className={map}
+                  />
+                )}
+              </div>
+            </div>
+          )}
         </Column>
       </main>
       <Footer />

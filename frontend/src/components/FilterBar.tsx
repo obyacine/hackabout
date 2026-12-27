@@ -154,15 +154,12 @@ export function FilterBar({
   values,
   city,
   outlined = false,
-  children,
 }: {
   groups: Group[];
   values: Values;
   /** Around this city: "Paris, France". Empty while it is not chosen yet. */
   city?: string;
   outlined?: boolean;
-  /** Next to the "Filters" button of a phone. */
-  children?: React.ReactNode;
 }) {
   const router = useRouter();
   const path = usePathname();
@@ -184,8 +181,10 @@ export function FilterBar({
   const dated = Boolean(values.from || values.to);
   const active = groups.filter((g) => !g.required && values[g.key]).length + Number(dated);
   const clear = () => {
-    const kept = new URLSearchParams(near ? { near: values.near ?? "", within: values.within ?? "" } : {});
-    router.push(near ? `${path}?${kept}` : path, { scroll: false });
+    // Clearing the filters does not change the view.
+    const stay = near ? ["near", "within", "view", "month"] : ["view", "month"];
+    const kept = new URLSearchParams(stay.flatMap((k) => (values[k] ? [[k, values[k]]] : [])));
+    router.push(kept.size ? `${path}?${kept}` : path, { scroll: false });
   };
   const all = near && city ? [WITHIN, ...groups] : groups;
 
@@ -228,7 +227,6 @@ export function FilterBar({
       >
         {active ? `Filters (${active})` : "Filters"}
       </ActionButton>
-      {children}
       {(active > 0 || values.q) && (
         <button
           type="button"

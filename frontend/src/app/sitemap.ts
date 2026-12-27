@@ -17,6 +17,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: SITE },
     { url: `${SITE}/explore` },
     { url: `${SITE}/map` },
+    { url: `${SITE}/globe` },
     { url: `${SITE}/submit` },
     ...countries
       .filter((c) => c.upcoming_events > 0)
